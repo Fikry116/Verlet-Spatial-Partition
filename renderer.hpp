@@ -37,4 +37,6 @@ public:
         }
     }
 
+    //refactor render with vertex array and texturing for future performance improvement
+
 };

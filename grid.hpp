@@ -1,35 +1,46 @@
+#pragma once
 #include <vector>
-#include "solver.hpp"
 #include <cmath>
 
 template<typename T>
 struct Grid {
+    int width_pixel;
+    int height_pixel;
     float cell_size;
-    int grid_width;
-    int grid_height;
-    int row_count;
-    int col_count;
+    
+    int cols; 
+    int rows; 
+    
     std::vector<T> data;
 
     Grid() = default;
 
-    Grid(float cell_size_, int width, int height)
-        : cell_size(cell_size_)
-        , grid_width(width)
-        , grid_height(height) {
-        data.resize(grid_width * grid_height);
-        row_count = std::ceil(grid_height/cell_size);
-        col_count = std::ceil(grid_width/cell_size);   
+    Grid(int width_px, int height_px, float cell_size_)
+        : width_pixel(width_px)
+        , height_pixel(height_px)
+        , cell_size(cell_size_) 
+    {
+        cols = static_cast<int>(std::ceil(width_pixel / cell_size));
+        rows = static_cast<int>(std::ceil(height_pixel / cell_size));
+        
+        data.resize(cols * rows);
     }
 
     bool CheckValidCell(int col, int row) const {
-        return (col >= 0 && col < grid_width && row >= 0 && row < grid_height);
+        return (col >= 0 && col < cols && row >= 0 && row < rows);
     }
 
     int GetCellIndex(int col, int row) const {
         if(!CheckValidCell(col, row)) {
-            return -1; // Invalid index
+            return -1; 
         }
-        return row * grid_width + col;
+        return row * cols + col;
+    }
+    
+    std::pair<int, int> GetCellCoord(float x, float y) const {
+        return {
+            static_cast<int>(x / cell_size),
+            static_cast<int>(y / cell_size)
+        };
     }
 };

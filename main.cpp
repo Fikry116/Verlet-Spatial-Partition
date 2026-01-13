@@ -9,9 +9,7 @@
 int main() {
     sf::RenderWindow window(sf::VideoMode({Utils::width, Utils::height}), "GG" );
     Renderer myRenderer(window);
-    CollisionGrid collisionGrid(Utils::width, Utils::height, 20.f);
-    // Solver mySolver(collisionGrid);
-
+    CollisionGrid collisionGrid(Utils::width, Utils::height, 12.f);
     Solver mySolver(&collisionGrid);
 
     sf::Font font;
@@ -31,13 +29,13 @@ int main() {
     int frameCount = 0;
     
     float reverse = -1;
-    const int max_object = 2650;
+    const int max_object = 10000;
     const float min_radius = 15.f;
     const float max_radius = 25.f;
     
     sf::ContextSettings settings;
-    settings.antiAliasingLevel = 1;
-    window.setFramerateLimit(120);
+    settings.antiAliasingLevel = 2;
+    // window.setFramerateLimit(120);
     sf::CircleShape circle(50.f);
     sf::Vector2f constraint_size ={static_cast<float>(window.getSize().x/2), static_cast<float>(window.getSize().y/2)};
 
@@ -48,8 +46,8 @@ int main() {
 
     mySolver.SetConstraint(constraint_size, 350.f);
     mySolver.SetSimulation(120.f);
-    mySolver.SetSubStep(6);
-    float spawn_cooldown = 0.015f;
+    mySolver.SetSubStep(4);
+    float spawn_cooldown = 0.0155f;
 
     while(window.isOpen()) {
 
@@ -77,6 +75,8 @@ int main() {
                     reverse *= -1;
                 } else if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::C)) {
                     mySolver.ToggleConstraint();
+                } else if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::V)) {
+                    mySolver.SetVelocityToZero();
                 }
             }
 
@@ -104,29 +104,45 @@ int main() {
 
         if(sf::Mouse::isButtonPressed(sf::Mouse::Button::Left)) {
             sf::Vector2f mouse_pos = static_cast<sf::Vector2f>(sf::Mouse::getPosition(window));
-            if(mySolver.GetObjectCount() < max_object && clock.getElapsedTime().asSeconds() > spawn_cooldown && mySolver.IsInConstraint(mouse_pos) && mySolver.IsConstraintOn()) {
-                clock.restart();
-                float radius = Utils::RandomFloat(min_radius, max_radius);
-                float t = mySolver.GetTime();
-                
-                VerletObject& object = mySolver.AddObject(mouse_pos, 20.f);
+            for(int i = 0; i <= 5; i++) {
 
-                mySolver.setObjectVelocity(object, mySolver.SetSpeedWhenSpawn(mouse_pos) * 6.f * reverse);
-                object.m_color = Utils::ColorProcedural(t);
-            } else if(mySolver.GetObjectCount() < max_object && clock.getElapsedTime().asSeconds() > spawn_cooldown && !mySolver.IsConstraintOn() && mySolver.IsInConstraint(mouse_pos)) {
-                clock.restart();
-                float radius = Utils::RandomFloat(min_radius, max_radius);
-                float t = mySolver.GetTime();
-                
-                VerletObject& object = mySolver.AddObject(mouse_pos, 20.f);
+                if(mySolver.GetObjectCount() < max_object && mySolver.IsInConstraint(mouse_pos)) {
+                    float radius = Utils::RandomFloat(min_radius, max_radius);
+                    float t = mySolver.GetTime();
+                    
+                    VerletObject& object = mySolver.AddObject(mouse_pos, 5.f);
+                    
+                    mySolver.setObjectVelocity(object, mySolver.SetSpeedWhenSpawn(mouse_pos) * 6.f * reverse);
+                    object.m_color = Utils::ColorProcedural(t);
+                }
 
-                mySolver.setObjectVelocity(object, mySolver.SetSpeedWhenSpawn(mouse_pos) * 6.f * reverse);
-                object.m_color = Utils::ColorProcedural(t);
+                // if(mySolver.GetObjectCount() < max_object && clock.getElapsedTime().asSeconds() > spawn_cooldown && mySolver.IsInConstraint(mouse_pos) && mySolver.IsConstraintOn()) {
+                //     clock.restart();
+                //     float radius = Utils::RandomFloat(min_radius, max_radius);
+                //     float t = mySolver.GetTime();
+                    
+                //     VerletObject& object = mySolver.AddObject(mouse_pos, 5.f);
+                    
+                //     mySolver.setObjectVelocity(object, mySolver.SetSpeedWhenSpawn(mouse_pos) * 6.f * reverse);
+                //     object.m_color = Utils::ColorProcedural(t);
+                // } else if(mySolver.GetObjectCount() < max_object && clock.getElapsedTime().asSeconds() > spawn_cooldown && !mySolver.IsConstraintOn() && mySolver.IsInConstraint(mouse_pos)) {
+                //     clock.restart();
+                //     float radius = Utils::RandomFloat(min_radius, max_radius);
+                //     float t = mySolver.GetTime();
+                    
+                //     VerletObject& object = mySolver.AddObject(mouse_pos, 5.f);
+                    
+                //     mySolver.setObjectVelocity(object, mySolver.SetSpeedWhenSpawn(mouse_pos) * 6.f * reverse);
+                //     object.m_color = Utils::ColorProcedural(t);
+                // }
             }
         }
 
-
-        window.clear(sf::Color(100, 116, 139));
+        if(mySolver.IsConstraintOn()) {
+            window.clear(sf::Color(100, 116, 139));
+        } else {
+            window.clear();
+        }
         mySolver.Update();
         myRenderer.render(mySolver);
         window.draw(fpsText);
