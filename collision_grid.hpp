@@ -48,7 +48,7 @@ struct CollisionGrid : public Grid<CollisionCell> {
         int cell_row = static_cast<int>(y / cell_size);
         int cell_index = GetCellIndex(cell_col, cell_row);
         if(cell_index != -1) {
-            data[cell_index].AddObject(x);
+            data[cell_index].AddObject(atom);
         }
     }
 

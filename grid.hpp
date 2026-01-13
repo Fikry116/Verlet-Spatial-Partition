@@ -18,8 +18,8 @@ struct Grid {
         , grid_width(width)
         , grid_height(height) {
         data.resize(grid_width * grid_height);
-        row_count = grid_height/cell_size;
-        col_count = grid_width/cell_size;   
+        row_count = std::ceil(grid_height/cell_size);
+        col_count = std::ceil(grid_width/cell_size);   
     }
 
     bool CheckValidCell(int col, int row) const {

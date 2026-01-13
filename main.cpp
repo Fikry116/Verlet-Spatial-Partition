@@ -9,7 +9,7 @@
 int main() {
     sf::RenderWindow window(sf::VideoMode({Utils::width, Utils::height}), "GG" );
     Renderer myRenderer(window);
-    CollisionGrid collisionGrid(Utils::width, Utils::height, 30.f);
+    CollisionGrid collisionGrid(Utils::width, Utils::height, 20.f);
     // Solver mySolver(collisionGrid);
 
     Solver mySolver(&collisionGrid);
@@ -49,7 +49,7 @@ int main() {
     mySolver.SetConstraint(constraint_size, 350.f);
     mySolver.SetSimulation(120.f);
     mySolver.SetSubStep(6);
-    float spawn_cooldown = 0.03f;
+    float spawn_cooldown = 0.015f;
 
     while(window.isOpen()) {
 

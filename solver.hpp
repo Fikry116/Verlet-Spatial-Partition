@@ -108,27 +108,55 @@ private:
 
     void CheckAtomCellCollision(const CollisionCell& cell, uint32_t object_idx) {
         for(uint32_t i = 0; i < cell.object_count; i++) {
-            CheckCollision(object_idx, cell.object[i]);
+            // 1. Ambil ID object yang beneran ada di cell itu
+            uint32_t target_obj_idx = cell.object[i]; 
+
+            // 2. SAFETY CHECK: Jangan berantem sama diri sendiri
+            // Kalau lo ngecek cell tempat lo berada, ID lo bakal ketemu lagi.
+            // Jaraknya bakal 0, terus nanti dibagi 0 (NaN/Crash).
+            if (object_idx == target_obj_idx) continue; 
+
+            // 3. Cek tabrakan pake ID yang bener
+            CheckCollision(object_idx, target_obj_idx);
         }
     }
 
-    void ProcessCell(const CollisionCell& cell, uint32_t idx) {
-        for(uint32_t i = 0; i < cell.object_count; i++) {
-            uint32_t atom_idx = cell.object[i];
-            CheckAtomCellCollision(m_grid->data[idx], atom_idx); //currenct cell
-            CheckAtomCellCollision(m_grid->data[idx-1], atom_idx); //sel kiri
-            CheckAtomCellCollision(m_grid->data[idx+1], atom_idx); //sel kanan
-            CheckAtomCellCollision(m_grid->data[idx - m_grid->row_count], atom_idx); //sel atas
-            CheckAtomCellCollision(m_grid->data[idx - m_grid->row_count - 1], atom_idx); //sel atas kiri
-            CheckAtomCellCollision(m_grid->data[idx - m_grid->row_count + 1], atom_idx); //sel atas kanan
-            CheckAtomCellCollision(m_grid->data[idx + m_grid->row_count], atom_idx); //sel bawah
-            CheckAtomCellCollision(m_grid->data[idx + m_grid->row_count - 1], atom_idx); //sel bawah kiri
-            CheckAtomCellCollision(m_grid->data[idx + m_grid->row_count + 1], atom_idx); //sel bawah kanan
+    void ProcessCell(uint32_t row, uint32_t col) {
+        int current_idx = m_grid->GetCellIndex(row, col);
+        // Safety check kalau entah kenapa index ngaco
+        if (current_idx == -1) return; 
+
+        const CollisionCell& current_cell = m_grid->data[current_idx];
+
+        // Loop object di cell ini
+        for(uint32_t i = 0; i < current_cell.object_count; i++) {
+            uint32_t atom_idx = current_cell.object[i];
+
+            // Cek Tetangga (3x3 area sekitar cell ini)
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    // Skip diri sendiri kalau mau (dx=0 dy=0), atau biarin aja
+                    
+                    int neighbor_col = col + dx;
+                    int neighbor_row = row + dy;
+
+                    // INI KUNCINYA: Cek valid gak sebelum akses!
+                    if (m_grid->CheckValidCell(neighbor_col, neighbor_row)) {
+                        int neighbor_idx = m_grid->GetCellIndex(neighbor_col, neighbor_row);
+                        CheckAtomCellCollision(m_grid->data[neighbor_idx], atom_idx);
+                    }
+                }
+            }
         }
     }
 
     void SolveCollisionGrid() {
         // Placeholder for future collision grid implementation
+        for (int y = 0; y < m_grid->grid_height; y++) {
+            for (int x = 0; x < m_grid->grid_width; x++) {
+                ProcessCell(x, y);
+            }
+        }
     }
 
     void CheckCollision(uint32_t object_idx1, uint32_t object_idx2) {
@@ -138,24 +166,6 @@ private:
 
         VerletObject& obj_1 = m_objects[object_idx1];
         VerletObject& obj_2 = m_objects[object_idx2];
-
-        // const sf::Vector2f o2_o1  = obj_1.m_current_position - obj_2.m_current_position;
-        // const float dist2 = o2_o1.x * o2_o1.x + o2_o1.y * o2_o1.y;
-        // if (dist2 < 1.0f && dist2 > eps) {
-        //     const float dist          = std::sqrt(dist2);
-        //     // Radius are all equal to 1.0f
-        //     const float delta  = response_coef * 0.5f * (1.0f - dist);
-        //     const sf::Vector2f col_vec = (o2_o1 / dist) * delta;
-        //     obj_1.m_current_position += col_vec;
-        //     obj_2.m_current_position -= col_vec;
-        // }
-
-        // const uint32_t object_count = m_objects.size();
-        // for (uint32_t i = 0; i < object_count; ++i) {
-        //     VerletObject& obj1 = m_objects[i];
-
-        //     for (uint32_t j = i+1; j < object_count; ++j) {
-        //         VerletObject& obj2 = m_objects[j];
         sf::Vector2f delta_pos = obj_1.GetPosition() - obj_2.GetPosition();
         
         float dist_sqrd = Utils::MagnitudeSqrd(delta_pos);
@@ -291,8 +301,9 @@ public:
         for(int i = 0; i < m_sub_steps; i++) {
             ApplyGravity();
             // CheckCollision();
-            ProcessCell(m_cell, 0);
             addObjectsToGrid();
+            // ProcessCell(m_cell, 0);
+            SolveCollisionGrid();
             if(m_enable_constraint) {
                 ApplyConstraint();
             } else {
