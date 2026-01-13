@@ -17,7 +17,9 @@ namespace Utils {
         return dist(gen);
     }
 
-        static constexpr float PI = 3.1415936f;
+    static constexpr float PI = 3.1415936f;
+    uint16_t width = 1000;
+    uint16_t height = 1000;
 
     static float Dot(sf::Vector2f v1, sf::Vector2f v2) {
         return v1.x*v2.x + v1.y*v2.y;
@@ -46,14 +48,14 @@ namespace Utils {
     }
 
     static sf::Color ColorProcedural(float dt) {
-    float r = sin(dt);
-    float g = sin(dt + .333f * 2.f * Utils::PI);
-    float b = sin(dt + .666f * 2.f * Utils::PI);
+        float r = sin(dt);
+        float g = sin(dt + .333f * 2.f * Utils::PI);
+        float b = sin(dt + .666f * 2.f * Utils::PI);
 
-    return sf::Color(static_cast<uint8_t>(255.f * r * r),
-                     static_cast<uint8_t>(255.f * g * g),
-                     static_cast<uint8_t>(255.f * b * b));
-}
+        return sf::Color(static_cast<uint8_t>(255.f * r * r),
+                        static_cast<uint8_t>(255.f * g * g),
+                        static_cast<uint8_t>(255.f * b * b));
+    }
 
 
 }

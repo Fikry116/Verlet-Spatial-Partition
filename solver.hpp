@@ -3,6 +3,7 @@
 #include <vector>
 #include "Utils.h"
 #include <iostream>
+#include "collision_grid.hpp"
 
 struct VerletObject {
     sf::Vector2f m_current_position;
@@ -56,13 +57,16 @@ struct VerletObject {
 
 class Solver {
 private:
-    uint32_t                  m_sub_steps          = 1;
-    sf::Vector2f              m_gravity            = {100.0f, 1000.0f};
+    uint32_t                  m_sub_steps           = 1;
+    sf::Vector2f              m_gravity             = {0, 1000.0f};
     sf::Vector2f              m_constraint_center;
-    float                     m_constraint_radius  = 400.0f;
     std::vector<VerletObject> m_objects;
-    float                     m_time               = 0.0f;
-    float                     m_frame_dt           = 0.0f;
+    float                     m_constraint_radius   = 400.0f;
+    float                     m_time                = 0.0f;
+    float                     m_frame_dt            = 0.0f;
+    bool                      m_enable_constraint   = true;
+    CollisionGrid*            m_grid      = nullptr;
+    CollisionCell             m_cell;  
     
     void ApplyConstraint() {
         for(auto &obj : m_objects) {
@@ -83,33 +87,93 @@ private:
         }
     }
 
-    void CheckCollision() {
-        const uint32_t object_count = m_objects.size();
-        for (uint32_t i = 0; i < object_count; ++i) {
-            VerletObject& obj1 = m_objects[i];
+    void WindowAsConstraint() {
+        for(auto &obj : m_objects) {
+            sf::Vector2f pos = obj.GetPosition();
+            float radius = obj.GetRadius();
 
-            for (uint32_t j = i+1; j < object_count; ++j) {
-                VerletObject& obj2 = m_objects[j];
-                sf::Vector2f delta_pos = obj1.GetPosition() - obj2.GetPosition();
-                
-                float dist_sqrd = Utils::MagnitudeSqrd(delta_pos);
-                float min_dist = obj1.GetRadius() + obj2.GetRadius() + 3.f;
-                float min_dist_sqrd = min_dist * min_dist;
-
-
-                if (dist_sqrd < min_dist_sqrd) {
-                    float dist = sqrt(dist_sqrd); 
-                    
-                    sf::Vector2f normal = (dist > 0.0001f) ? delta_pos / dist : sf::Vector2f(1, 0); 
-                    
-                    float overlap = min_dist - dist; 
-
-                    sf::Vector2f correction = normal * (overlap * 0.5f);
-                    
-                    obj1.m_current_position += correction;
-                    obj2.m_current_position -= correction; 
-                }
+            if(pos.x - radius < 0.f) {
+                obj.m_current_position.x = radius;
+            } else if(pos.x + radius > Utils::width) {
+                obj.m_current_position.x = Utils::width - radius;
             }
+
+            if(pos.y - radius < 0.f) {
+                obj.m_current_position.y = radius;
+            } else if(pos.y + radius > Utils::height) {
+                obj.m_current_position.y = Utils::height - radius;
+            }
+        }
+    }
+
+    void CheckAtomCellCollision(const CollisionCell& cell, uint32_t object_idx) {
+        for(uint32_t i = 0; i < cell.object_count; i++) {
+            CheckCollision(object_idx, cell.object[i]);
+        }
+    }
+
+    void ProcessCell(const CollisionCell& cell, uint32_t idx) {
+        for(uint32_t i = 0; i < cell.object_count; i++) {
+            uint32_t atom_idx = cell.object[i];
+            CheckAtomCellCollision(m_grid->data[idx], atom_idx); //currenct cell
+            CheckAtomCellCollision(m_grid->data[idx-1], atom_idx); //sel kiri
+            CheckAtomCellCollision(m_grid->data[idx+1], atom_idx); //sel kanan
+            CheckAtomCellCollision(m_grid->data[idx - m_grid->row_count], atom_idx); //sel atas
+            CheckAtomCellCollision(m_grid->data[idx - m_grid->row_count - 1], atom_idx); //sel atas kiri
+            CheckAtomCellCollision(m_grid->data[idx - m_grid->row_count + 1], atom_idx); //sel atas kanan
+            CheckAtomCellCollision(m_grid->data[idx + m_grid->row_count], atom_idx); //sel bawah
+            CheckAtomCellCollision(m_grid->data[idx + m_grid->row_count - 1], atom_idx); //sel bawah kiri
+            CheckAtomCellCollision(m_grid->data[idx + m_grid->row_count + 1], atom_idx); //sel bawah kanan
+        }
+    }
+
+    void SolveCollisionGrid() {
+        // Placeholder for future collision grid implementation
+    }
+
+    void CheckCollision(uint32_t object_idx1, uint32_t object_idx2) {
+
+        constexpr float response_coef = 1.0f;
+        constexpr float eps           = 0.0001f;
+
+        VerletObject& obj_1 = m_objects[object_idx1];
+        VerletObject& obj_2 = m_objects[object_idx2];
+
+        // const sf::Vector2f o2_o1  = obj_1.m_current_position - obj_2.m_current_position;
+        // const float dist2 = o2_o1.x * o2_o1.x + o2_o1.y * o2_o1.y;
+        // if (dist2 < 1.0f && dist2 > eps) {
+        //     const float dist          = std::sqrt(dist2);
+        //     // Radius are all equal to 1.0f
+        //     const float delta  = response_coef * 0.5f * (1.0f - dist);
+        //     const sf::Vector2f col_vec = (o2_o1 / dist) * delta;
+        //     obj_1.m_current_position += col_vec;
+        //     obj_2.m_current_position -= col_vec;
+        // }
+
+        // const uint32_t object_count = m_objects.size();
+        // for (uint32_t i = 0; i < object_count; ++i) {
+        //     VerletObject& obj1 = m_objects[i];
+
+        //     for (uint32_t j = i+1; j < object_count; ++j) {
+        //         VerletObject& obj2 = m_objects[j];
+        sf::Vector2f delta_pos = obj_1.GetPosition() - obj_2.GetPosition();
+        
+        float dist_sqrd = Utils::MagnitudeSqrd(delta_pos);
+        float min_dist = obj_1.GetRadius() + obj_2.GetRadius();
+        float min_dist_sqrd = min_dist * min_dist;
+
+
+        if (dist_sqrd < min_dist_sqrd) {
+            float dist = sqrt(dist_sqrd); 
+            
+            sf::Vector2f normal = (dist > 0.0001f) ? delta_pos / dist : sf::Vector2f(1, 0); 
+            
+            float overlap = min_dist - dist; 
+
+            sf::Vector2f correction = normal * (overlap * 0.5f);
+            
+            obj_1.m_current_position += correction;
+            obj_2.m_current_position -= correction; 
         }
     }
 
@@ -120,11 +184,35 @@ private:
     }
     
 public:
+
     Solver() = default;
+
+    Solver(CollisionGrid* collision_grid)
+        : m_grid(collision_grid) {}
+
+
+    void addObjectsToGrid() {
+        m_grid->Clear();
+        // Safety border to avoid adding object outside the grid
+        uint32_t i{0};
+        for (const VerletObject& obj : m_objects) {
+            if (obj.m_current_position.x > 1.0f && obj.m_current_position.x < m_grid->grid_width - 1.0f &&
+                obj.m_current_position.y > 1.0f && obj.m_current_position.y < m_grid->grid_height - 1.0f) {
+                m_grid->AddObjectToCell(static_cast<int32_t>(obj.m_current_position.x), static_cast<int32_t>(obj.m_current_position.y), i);
+            }
+            ++i;
+        }
+    }
 
     bool IsInConstraint(sf::Vector2f mouse_pos) {
         float distance_center_to_mouse = Utils::DistanceTwoPoint(m_constraint_center, mouse_pos);
-        if(distance_center_to_mouse <= m_constraint_radius - 2.49) {
+        if(distance_center_to_mouse <= m_constraint_radius - 2.49 && m_enable_constraint) {
+            return true;
+        } else if(!m_enable_constraint          && 
+                  mouse_pos.x <= Utils::width   && 
+                  mouse_pos.y <= Utils::height  && 
+                  mouse_pos.x >= 0              && 
+                  mouse_pos.y >= 0) {
             return true;
         }
         return false;
@@ -163,6 +251,13 @@ public:
         return m_objects;
     }
 
+    void ToggleConstraint() {
+        m_enable_constraint = !m_enable_constraint;
+    }
+
+    bool IsConstraintOn() {
+        return m_enable_constraint;
+    }
 
     uint32_t GetObjectCount() {
         return m_objects.size();
@@ -195,8 +290,14 @@ public:
 
         for(int i = 0; i < m_sub_steps; i++) {
             ApplyGravity();
-            CheckCollision();
-            ApplyConstraint();
+            // CheckCollision();
+            ProcessCell(m_cell, 0);
+            addObjectsToGrid();
+            if(m_enable_constraint) {
+                ApplyConstraint();
+            } else {
+                WindowAsConstraint();
+            }
             UpdateObject(GetStepDt());
         }
     }
