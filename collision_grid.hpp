@@ -4,7 +4,7 @@
 #include <algorithm> 
 
 struct CollisionCell {
-    static constexpr uint8_t MAX_OBJECTS_PER_CELL = 8; 
+    static constexpr uint8_t MAX_OBJECTS_PER_CELL = 4; 
 
     uint32_t object_count = 0;
     uint32_t objects[MAX_OBJECTS_PER_CELL];
@@ -26,7 +26,10 @@ struct CollisionGrid : public Grid<CollisionCell> {
         : Grid<CollisionCell>(width, height, cell_size) {}
 
     void AddObjectToCell(float x, float y, uint32_t atom_idx) {
-        auto [col, row] = GetCellCoord(x, y);
+
+        std::pair<int, int> coords = GetCellCoord(x, y);
+        int col = coords.first;
+        int row = coords.second;
 
         int index = GetCellIndex(col, row);
         

@@ -12,13 +12,13 @@ public:
     void render(Solver &solver) const {
 
         if(solver.IsConstraintOn()) {
-
+            //gambar constraint lingkaran
             const sf::Vector3f constraint = solver.GetConstraint();
             sf::CircleShape constraint_background{constraint.z};
             constraint_background.setOrigin({constraint.z, constraint.z});
             constraint_background.setFillColor(sf::Color::Black);
             constraint_background.setPosition({constraint.x, constraint.y});
-            constraint_background.setPointCount(256);
+            constraint_background.setPointCount(32);
             m_target.draw(constraint_background);
         }
 

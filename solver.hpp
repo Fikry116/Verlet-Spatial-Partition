@@ -17,13 +17,14 @@ struct VerletObject {
           m_radius(radius_) {}
 
     void Update(float dt) {
-        const sf::Vector2f displacement = m_current_position - m_old_position;
+        const sf::Vector2f velocity = m_current_position - m_old_position; //hitung perpindahan dari posisi lama ke posisi sekarang
 
-        m_old_position = m_current_position;
+        m_old_position = m_current_position; //simpan posisi sekarang sebagai posisi lama untuk frame berikutnya
 
-        float friction = 0.9975f; 
+        float friction = 0.9975f; //hambatan udara
         
-        m_current_position = m_current_position + (displacement * friction) + acceleration * (dt*dt);
+        // Verlet Integration formula
+        m_current_position = m_current_position + (velocity * friction) +  acceleration * (dt*dt); 
         acceleration = {0.f, 0.f};
 
     }
@@ -59,7 +60,7 @@ class Solver {
 private:
     uint32_t                  m_sub_steps           = 1;
     uint16_t                  m_max_objects        = 10000;
-    sf::Vector2f              m_gravity             = {0, 1000.0f};
+    sf::Vector2f              m_gravity             = {0, 500.f};
     sf::Vector2f              m_constraint_center;
     std::vector<VerletObject> m_objects;
     float                     m_constraint_radius   = 400.0f;
@@ -70,15 +71,15 @@ private:
     CollisionCell             m_cell;  
 
     
-    void ApplyConstraint() {
+    void CircleConstraint() {
         for(auto &obj : m_objects) {
             sf::Vector2f v = m_constraint_center - obj.GetPosition();
             float distance = Utils::Magnitude(v);
             float max_distance = m_constraint_radius - obj.GetRadius();
     
             if(distance > max_distance) {
-                sf::Vector2f normal = Utils::Normalize(v);
-                obj.m_current_position = m_constraint_center - normal * (m_constraint_radius - obj.GetRadius());
+                sf::Vector2f normal_vector = Utils::Normalize(v);
+                obj.m_current_position = m_constraint_center - normal_vector * (m_constraint_radius - obj.GetRadius());
             }
         }
     }
@@ -118,7 +119,7 @@ private:
         }
     }
 
-    void ProcessCell(int col, int row) {
+    void CheckPartitionCollisionEveryCell(int col, int row) {
         int current_idx = m_grid->GetCellIndex(col, row);
         if (current_idx == -1) return;
 
@@ -143,10 +144,10 @@ private:
         }
     }
 
-    void SolveCollisionGrid() {
+    void CheckPartitionCollision() {
         for (int y = 0; y < m_grid->rows; y++) {
             for (int x = 0; x < m_grid->cols; x++) {
-                ProcessCell(x, y);
+                CheckPartitionCollisionEveryCell(x, y);
             }
         }
     }
@@ -155,24 +156,23 @@ private:
 
         VerletObject& obj_1 = m_objects[object_idx1];
         VerletObject& obj_2 = m_objects[object_idx2];
-        sf::Vector2f delta_pos = obj_1.GetPosition() - obj_2.GetPosition();
+        sf::Vector2f delta_pos = obj_1.GetPosition() - obj_2.GetPosition(); //hitung jarak antara dua objek dalam vektor
         
-        float dist_sqrd = Utils::MagnitudeSqrd(delta_pos);
-        float min_dist = obj_1.GetRadius() + obj_2.GetRadius();
-        float min_dist_sqrd = min_dist * min_dist;
+        float dist_sqrd = Utils::MagnitudeSqrd(delta_pos); //hitung jarak kuadrat antara dua objek
+        float min_dist = obj_1.GetRadius() + obj_2.GetRadius(); //jarak minimum agar tidak bertabrakan
+        float min_dist_sqrd = min_dist * min_dist; //jarak minimum kuadrat agar tidak bertabrakan
 
 
-        if (dist_sqrd < min_dist_sqrd) {
-            float dist = sqrt(dist_sqrd); 
+        if (dist_sqrd < min_dist_sqrd) { //jika jarak kuadrat antara dua objek lebih kecil dari jarak minimum kuadrat
+            float dist = sqrt(dist_sqrd);  //hitung jarak sebenarnya antara dua objek
             
-            sf::Vector2f normal = (dist > 0.0001f) ? delta_pos / dist : sf::Vector2f(1, 0); 
-            
-            float overlap = min_dist - dist; 
+            sf::Vector2f normal = (dist > 0.0001f) ? delta_pos / dist : sf::Vector2f(1, 0); //normalisasi vektor delta_pos
+            float overlap = min_dist - dist;  //hitung seberapa dalam dua objek saling bertabrakan
 
-            sf::Vector2f correction = normal * (overlap * 0.5f);
+            sf::Vector2f correction = normal * (overlap * 0.5f); //hitung koreksi posisi untuk memisahkan dua objek
             
-            obj_1.m_current_position += correction;
-            obj_2.m_current_position -= correction; 
+            obj_1.m_current_position += correction; //geser posisi objek pertama
+            obj_2.m_current_position -= correction; //geser posisi objek kedua
         }
     }
 
@@ -181,6 +181,8 @@ private:
             obj.Update(dt);
         }
     }
+
+    //paralel processing pake multithreading (rencana fitur masa depan)
     
 public:
 
@@ -192,7 +194,7 @@ public:
         }
 
 
-void addObjectsToGrid() {
+void AddObjectToGrid() {
         m_grid->Clear();
         
         uint32_t idx = 0;
@@ -202,9 +204,10 @@ void addObjectsToGrid() {
         }
     }
 
-    bool IsInConstraint(sf::Vector2f mouse_pos) {
+    bool IsInConstraint(sf::Vector2f mouse_pos, float radius) {
         float distance_center_to_mouse = Utils::DistanceTwoPoint(m_constraint_center, mouse_pos);
-        if(distance_center_to_mouse <= m_constraint_radius - 2.49 && m_enable_constraint) {
+        
+        if(distance_center_to_mouse <= m_constraint_radius - radius && m_enable_constraint) {
             return true;
         } else if(!m_enable_constraint          && 
                   mouse_pos.x <= Utils::width   && 
@@ -228,11 +231,11 @@ void addObjectsToGrid() {
         m_objects.clear();
     }
 
-    void SetSimulation(float dt) {
+    void SetSimulation(uint32_t dt) {
         m_frame_dt = 1.f / dt;
     }
 
-    void setObjectVelocity(VerletObject& object, sf::Vector2f speed) {
+    void SetObjectVelocity(VerletObject& object, sf::Vector2f speed) {
         object.SetVelocity(speed, GetStepDt());
         object.AddVelocity(speed, GetStepDt());
     }
@@ -293,10 +296,10 @@ void addObjectsToGrid() {
 
         for(int i = 0; i < m_sub_steps; i++) {
             ApplyGravity();
-            addObjectsToGrid();
-            SolveCollisionGrid();
+            AddObjectToGrid();
+            CheckPartitionCollision();
             if(m_enable_constraint) {
-                ApplyConstraint();
+                CircleConstraint();
             } else {
                 WindowAsConstraint();
             }
